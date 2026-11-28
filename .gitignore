@@ -1,0 +1,5 @@
+.env
+bratan/.env
+bratan/data/
+__pycache__/
+*.pyc
