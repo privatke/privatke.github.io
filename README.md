@@ -2,11 +2,14 @@
 
 Лендинг с главной кнопкой заявки и тремя товарами.
 
-**Сайт:** https://privatke.github.io/
+**Сайт:** https://privatke.github.io/  
+**Игры:** https://privatke.github.io/webapp/
 
 ## Структура
 
 - `index.html` — весь сайт (разметка, стили и анимация в одном файле).
+- `webapp/` — Telegram Mini App с анимированными играми Братана.
+- `bratan/` — Telegram-бот «Братан»: питомец, текстовые игры, WebApp-сессии.
 
 ## Ссылки
 
