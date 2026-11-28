@@ -141,7 +141,7 @@ claimBtn.addEventListener("click", () => {
   const url = `https://t.me/${botUsername}?start=${encodeURIComponent(payload)}`;
   try {
     if (tg?.openTelegramLink) tg.openTelegramLink(url);
-    else window.open(url, "_blank");
+    else window.location.href = url;
     showToast("открой бота и нажми «старт» — награда придёт в чат");
   } catch (error) {
     console.warn(error);

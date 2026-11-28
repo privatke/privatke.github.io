@@ -19,7 +19,6 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     Message,
     ReplyParameters,
-    WebAppInfo,
 )
 
 from .brain import Brain
@@ -181,7 +180,7 @@ class BratanBot:
         url = f"{base}?s={session}&b={self.username}"
         if game:
             url += f"&g={game}"
-        return InlineKeyboardButton(text=text, web_app=WebAppInfo(url=url))
+        return InlineKeyboardButton(text=text, url=url)
 
     async def _handle_claim(self, message: Message, payload: str):
         data = payload[2:] if payload.startswith("g=") else ""
