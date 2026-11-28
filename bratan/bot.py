@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import random
 import re
@@ -17,8 +18,11 @@ from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    KeyboardButton,
     Message,
+    ReplyKeyboardMarkup,
     ReplyParameters,
+    WebAppInfo,
 )
 
 from .brain import Brain
@@ -32,6 +36,7 @@ from .persona import (
     is_feed_refusal,
     random_observation,
     status_text,
+    strip_pings,
     tombstone_text,
 )
 from .state import PetStore
@@ -39,6 +44,7 @@ from .state import PetStore
 log = logging.getLogger("bratan.bot")
 
 KEYWORDS = ("братан", "которыба", "корм", "покорми", "рыба", "плавник", "дно")
+GAME_CODES = {"pong": "p", "chess": "c", "ttt": "t"}
 
 COMMANDS = {
     "start": "start",
@@ -149,7 +155,7 @@ class BratanBot:
         if user is None:
             return "гой"
         if user.username:
-            return "@" + user.username
+            return user.username
         return (user.first_name or "гой")[:40]
 
     def _clean_text(self, raw: str) -> str:
@@ -160,6 +166,7 @@ class BratanBot:
         return text or raw.strip()
 
     async def _answer(self, message: Message, text: str):
+        text = strip_pings(text)
         try:
             await message.answer(
                 text,
@@ -172,15 +179,70 @@ class BratanBot:
         parts = (text or "").split(maxsplit=1)
         return parts[1].strip() if len(parts) > 1 else ""
 
-    def _webapp_button(self, chat_id: int, user_id: int, game: str | None, text: str):
-        if not self.config.webapp_url or not self.username:
-            return None
-        session = self.store.create_webapp_session(chat_id, user_id)
+    def _webapp_url(self, session: str, game: str | None = None) -> str:
         base = self.config.webapp_url.rstrip("/") + "/"
         url = f"{base}?s={session}&b={self.username}"
         if game:
             url += f"&g={game}"
-        return InlineKeyboardButton(text=text, url=url)
+        return url
+
+    def _native_button(self, chat_id: int, user_id: int, game: str | None, text: str):
+        if not self.config.webapp_url or not self.username:
+            return None
+        session = self.store.create_webapp_session(chat_id, user_id)
+        payload = f"games_{session}"
+        if game:
+            payload += GAME_CODES[game]
+        return InlineKeyboardButton(
+            text=text, url=f"https://t.me/{self.username}?start={payload}"
+        )
+
+    async def _open_native_games(self, message: Message, payload: str):
+        data = payload[6:] if payload.startswith("games_") else ""
+        if len(data) not in (10, 11):
+            await message.answer("сессия протухла. открой игру заново")
+            return
+        session = data[:10]
+        game = {"p": "pong", "c": "chess", "t": "ttt"}.get(data[10:])
+        chat_id = self.store.get_webapp_session(session, message.from_user.id)
+        if chat_id is None:
+            await message.answer("сессия протухла. открой игру заново")
+            return
+        url = self._webapp_url(session, game)
+        keyboard = ReplyKeyboardMarkup(
+            keyboard=[[KeyboardButton(text="🎮 играть", web_app=WebAppInfo(url=url))]],
+            resize_keyboard=True,
+            one_time_keyboard=True,
+        )
+        await message.answer(
+            "нативная Mini App. награда засчитается сама, когда игра закончится.",
+            reply_markup=keyboard,
+        )
+
+    async def _handle_webapp_data(self, message: Message):
+        try:
+            data = json.loads(message.web_app_data.data)
+        except (TypeError, ValueError):
+            await message.answer("не понял результат игры")
+            return
+        session = str(data.get("s") or "")
+        game = data.get("game")
+        result = data.get("result")
+        if game not in COSTS or result not in ("win", "lose", "draw"):
+            await message.answer("не понял результат игры")
+            return
+        chat_id = self.store.claim_webapp_session(session, message.from_user.id)
+        if chat_id is None:
+            await message.answer("сессия протухла или уже использована. открой игру заново")
+            return
+        state = self.store.get(chat_id, "", True)
+        actual = self.store.apply_game(state, *COSTS[game])
+        label = {"win": "победа", "lose": "поражение", "draw": "ничья"}[result]
+        await message.answer(strip_pings(
+            f"🎮 {NAMES[game]}: {label}\n"
+            f"−{actual['hunger']} сытости · −{actual['energy']} энергии · "
+            f"+{actual['mood']} настроения"
+        ))
 
     async def _handle_claim(self, message: Message, payload: str):
         data = payload[2:] if payload.startswith("g=") else ""
@@ -205,13 +267,15 @@ class BratanBot:
             f"\n−{actual['hunger']} сытости · −{actual['energy']} энергии · "
             f"+{actual['mood']} настроения"
         )
-        await message.answer(text)
+        await message.answer(strip_pings(text))
 
     async def _send_game(self, message: Message, view: GameView):
         if not view.ok:
             await self._answer(message, view.reason or "не получилось")
             return
-        await message.answer(view.text, reply_markup=view.keyboard, parse_mode="HTML")
+        await message.answer(
+            strip_pings(view.text), reply_markup=view.keyboard, parse_mode="HTML"
+        )
 
     async def _typing(self, chat_id: int):
         while True:
@@ -255,12 +319,18 @@ class BratanBot:
             return
         if message.from_user is None or message.from_user.is_bot:
             return
+        if message.web_app_data:
+            await self._handle_webapp_data(message)
+            return
         text = message.text or message.caption
         if not text:
             return
         raw = text.strip()
         if raw.startswith("/start"):
             payload = self._start_payload(raw)
+            if payload.startswith("games_") and message.chat.type == "private":
+                await self._open_native_games(message, payload)
+                return
             if payload.startswith("g=") and (
                 message.chat.type == "private" or self._allowed(message)
             ):
@@ -395,10 +465,11 @@ class BratanBot:
                     await callback.answer(view.reason or "не получилось", show_alert=True)
                     return
                 await callback.answer()
+                text = strip_pings(view.text)
                 try:
-                    await message.edit_text(view.text, reply_markup=view.keyboard, parse_mode="HTML")
+                    await message.edit_text(text, reply_markup=view.keyboard, parse_mode="HTML")
                 except Exception:  # noqa: BLE001
-                    await message.answer(view.text, reply_markup=view.keyboard, parse_mode="HTML")
+                    await message.answer(text, reply_markup=view.keyboard, parse_mode="HTML")
                 return
 
             view = self.games.callback(data, callback.from_user.id)
@@ -409,11 +480,12 @@ class BratanBot:
                 await callback.answer(view.reason or "не получилось", show_alert=True)
                 return
             await callback.answer()
+            text = strip_pings(view.text)
             try:
-                await message.edit_text(view.text, reply_markup=view.keyboard, parse_mode="HTML")
+                await message.edit_text(text, reply_markup=view.keyboard, parse_mode="HTML")
             except Exception:  # noqa: BLE001
                 try:
-                    await message.answer(view.text, reply_markup=view.keyboard, parse_mode="HTML")
+                    await message.answer(text, reply_markup=view.keyboard, parse_mode="HTML")
                 except Exception:  # noqa: BLE001
                     log.exception("game edit failed")
 
@@ -459,7 +531,7 @@ class BratanBot:
                 await self._answer(message, result["reason"])
             return
         if command == "play":
-            button = self._webapp_button(chat_id, user_id, None, "🎮 открыть игры")
+            button = self._native_button(chat_id, user_id, None, "🎮 открыть игры")
             if button:
                 keyboard = InlineKeyboardMarkup(inline_keyboard=[
                     [button],
@@ -468,7 +540,7 @@ class BratanBot:
                     [InlineKeyboardButton(text="🐟 текстовые крестики", callback_data="menu:ttt")],
                 ])
                 await message.answer(
-                    "анимированные игры в вебе. открой кнопкой ниже.",
+                    "нативная Mini App откроется в личке с ботом. нажми Start, потом «🎮 играть». награда засчитается сама.",
                     reply_markup=keyboard,
                 )
             else:
@@ -476,7 +548,7 @@ class BratanBot:
                 await message.answer(text, reply_markup=keyboard)
             return
         if command in ("pong", "chess", "ttt"):
-            button = self._webapp_button(
+            button = self._native_button(
                 chat_id, user_id, command, f"🎮 открыть {NAMES[command]}"
             )
             if button:
@@ -487,7 +559,7 @@ class BratanBot:
                     )],
                 ])
                 await message.answer(
-                    f"открой {NAMES[command]} в вебе. там анимация.",
+                    f"нативная Mini App {NAMES[command]} откроется в личке. нажми Start, потом «🎮 играть». награда сама.",
                     reply_markup=keyboard,
                 )
             else:
@@ -537,7 +609,7 @@ class BratanBot:
                         text = status_text(state, self.store.top(chat.chat_id))
                         text += "\n" + random_observation()
                     try:
-                        await self.bot.send_message(chat.chat_id, text)
+                        await self.bot.send_message(chat.chat_id, strip_pings(text))
                     except Exception as error:  # noqa: BLE001 - bot may have been removed
                         log.warning("status failed for %s: %s", chat.chat_id, type(error).__name__)
                         continue

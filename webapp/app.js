@@ -35,6 +35,8 @@ let lastGame = null;
 let lastResult = null;
 let lastDetail = "";
 let toastTimer = 0;
+let settleTimer = 0;
+let settled = false;
 
 try {
   if (tg) {
@@ -83,6 +85,8 @@ function stopGame(game) {
 
 function startGame(game) {
   if (currentGame) stopGame(currentGame);
+  window.clearTimeout(settleTimer);
+  settled = false;
   overlay.hidden = true;
   currentGame = game;
   setScreen(game);
@@ -93,6 +97,7 @@ function startGame(game) {
 
 function goHome() {
   if (currentGame) stopGame(currentGame);
+  window.clearTimeout(settleTimer);
   currentGame = null;
   overlay.hidden = true;
   setScreen("home");
@@ -114,7 +119,10 @@ function finishGame(game, result, detail) {
   resultKicker.textContent = GAME_NAMES[game];
   resultTitle.textContent = result === "win" ? "ты выиграл, братан" : result === "lose" ? "братан выиграл" : "ничья";
   resultDetail.textContent = detail || "";
-  resultReward.textContent = `${REWARDS[game]} · забрать в чате`;
+  const native = hasSession && Boolean(tg?.sendData);
+  resultReward.textContent = native
+    ? `${REWARDS[game]} · начисляется автоматически…`
+    : `${REWARDS[game]} · забрать в чате`;
   overlay.hidden = false;
   if (result === "win") {
     confetti();
@@ -122,14 +130,35 @@ function finishGame(game, result, detail) {
   } else {
     haptic(result === "lose" ? "error" : "light");
   }
+  if (native) settle();
 }
 
-claimBtn.addEventListener("click", () => {
+function settle() {
+  window.clearTimeout(settleTimer);
+  if (settled) return;
   if (!hasSession) {
     overlay.hidden = true;
     goHome();
     showToast("это демо. открой игру из чата, чтобы получить награду");
     return;
+  }
+  if (tg?.sendData) {
+    settled = true;
+    const payload = {
+      v: 1,
+      s: sessionId,
+      b: botUsername,
+      game: lastGame,
+      result: lastResult,
+      detail: lastDetail,
+    };
+    try {
+      tg.sendData(JSON.stringify(payload));
+      return;
+    } catch (error) {
+      settled = false;
+      console.warn(error);
+    }
   }
   const gameCode = { pong: "p", chess: "c", ttt: "t" }[lastGame];
   const resultCode = { win: "w", lose: "l", draw: "d" }[lastResult];
@@ -147,7 +176,9 @@ claimBtn.addEventListener("click", () => {
     console.warn(error);
     showToast("не получилось открыть бота. попробуй ещё");
   }
-});
+}
+
+claimBtn.addEventListener("click", settle);
 
 againBtn.addEventListener("click", () => {
   if (!lastGame) return;

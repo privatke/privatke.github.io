@@ -6,7 +6,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from .persona import rules_reply, sanitize_reply, status_text
+from .persona import rules_reply, sanitize_reply, status_text, strip_pings
 from .state import PetStore
 
 FAILS = []
@@ -58,6 +58,7 @@ def run() -> int:
     cleaned = sanitize_reply("**Братан:** Привет, братан!")
     check("sanitize", cleaned == "привет, братан!", cleaned)
     check("no trailing period", sanitize_reply("нормально, братан") == "нормально, братан")
+    check("no pings", strip_pings("привет @user, как дела") == "привет user, как дела")
 
     state.hunger = 100
     full = rules_reply("привет", state, [])

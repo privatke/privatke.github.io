@@ -25,7 +25,7 @@ HELP = """я братан, братан каждого в этой группе.
 /status — как я
 /feed — покормить (кулдаун 15 минут, но прошу раз в день)
 /pet — погладить
-/play — анимированные игры в Telegram WebApp
+/play — анимированные игры в нативной Mini App
 /pong — пингпонг до 5 очков
 /chess — шахматы
 /ttt — крестики-нолики (🐟 против 🐝)
@@ -302,6 +302,14 @@ def random_observation(rng: random.Random | None = None) -> str:
     ])
 
 
+MENTION_RE = re.compile(r"(?<![\w@])@([A-Za-z0-9_]{3,32})")
+
+
+def strip_pings(text: str) -> str:
+    """Keep names in the text, but never let the bot ping a participant."""
+    return MENTION_RE.sub(r"\1", text or "")
+
+
 def sanitize_reply(text: str, max_chars: int = 240) -> str:
     if not text:
         return ""
@@ -332,4 +340,4 @@ def sanitize_reply(text: str, max_chars: int = 240) -> str:
     text = text.rstrip(",;:—- ")
     if len(text) < 120 and text.endswith(".") and not text.endswith("..."):
         text = text[:-1]
-    return text
+    return strip_pings(text)

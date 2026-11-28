@@ -248,6 +248,16 @@ class PetStore:
         self.conn.commit()
         return session_id
 
+    def get_webapp_session(self, session_id: str, user_id: int) -> int | None:
+        row = self.conn.execute(
+            "SELECT * FROM webapp_sessions WHERE session_id=?", (session_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        if row["used"] or row["user_id"] != user_id or time.time() - row["created"] > 4 * 3600:
+            return None
+        return int(row["chat_id"])
+
     def claim_webapp_session(self, session_id: str, user_id: int) -> int | None:
         row = self.conn.execute(
             "SELECT * FROM webapp_sessions WHERE session_id=?", (session_id,)
