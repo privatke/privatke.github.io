@@ -737,6 +737,218 @@
       }
     }
 
+    /* ---------- Games ---------- */
+
+    .games {
+      position: relative;
+      z-index: 2;
+      width: var(--page);
+      margin-inline: auto;
+      padding: clamp(46px, 6vw, 82px) 0 clamp(76px, 9vw, 120px);
+      scroll-margin-top: 70px;
+    }
+
+    .games__head {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: clamp(26px, 3.8vw, 44px);
+    }
+
+    .games__intro {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: clamp(30px, 4vw, 48px);
+    }
+
+    .games__lead {
+      max-width: 36ch;
+      margin: 0;
+      font-family: var(--font-hand);
+      font-size: clamp(25px, 3vw, 38px);
+      font-weight: 700;
+      line-height: 1.02;
+      transform: rotate(-1.4deg);
+    }
+
+    .games__sub {
+      flex: none;
+      margin: 0 0 3px;
+      padding: 3px 11px;
+      border: 2px solid var(--ink);
+      background: var(--teal);
+      font-family: var(--font-hand);
+      font-size: clamp(18px, 2vw, 26px);
+      font-weight: 700;
+      line-height: 1;
+      transform: rotate(2deg);
+    }
+
+    .games__grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(20px, 3vw, 38px);
+      align-items: start;
+    }
+
+    .game-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 300px;
+      padding: clamp(22px, 2.5vw, 30px);
+      border: 3px solid var(--ink);
+      color: var(--ink);
+      text-decoration: none;
+      box-shadow: 8px 10px 0 var(--ink);
+      transform: rotate(-2deg);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .game-card:nth-child(2) {
+      margin-top: 28px;
+      transform: rotate(1.4deg);
+    }
+
+    .game-card:nth-child(3) {
+      margin-top: 8px;
+      transform: rotate(-1deg);
+    }
+
+    .game-card--pong { background: #e6f7f4; }
+    .game-card--chess { background: #eee7fb; }
+    .game-card--ttt { background: #fff1cf; }
+
+    .game-card__tape {
+      top: -15px;
+      width: 76px;
+    }
+
+    .game-card__icon {
+      display: grid;
+      place-items: center;
+      width: 78px;
+      height: 78px;
+      margin-bottom: 17px;
+      border: 3px solid var(--ink);
+      border-radius: 50%;
+      background: #fffdf7;
+      box-shadow: 4px 4px 0 var(--ink);
+      font-size: 39px;
+      line-height: 1;
+    }
+
+    .game-card__name {
+      margin-bottom: 8px;
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: clamp(1.15rem, 1.7vw, 1.55rem);
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+    }
+
+    .game-card__meta {
+      max-width: 26ch;
+      margin-bottom: 22px;
+      color: #4c463e;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .game-card__play {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      margin-top: auto;
+      border: 3px solid var(--ink);
+      background: var(--ink);
+      color: #fff;
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      transition: background-color 0.18s ease, border-color 0.18s ease;
+    }
+
+    @media (hover: hover) {
+      .game-card:hover {
+        transform: rotate(0) translateY(-6px);
+        box-shadow: 12px 16px 0 var(--ink);
+      }
+
+      .game-card:hover .game-card__play {
+        background: var(--red);
+        border-color: var(--red);
+      }
+    }
+
+    .game-card:focus-visible {
+      outline: 4px solid var(--red);
+      outline-offset: 6px;
+    }
+
+    .games__bottom {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 22px;
+      margin-top: clamp(34px, 4.5vw, 56px);
+    }
+
+    .games__cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 64px;
+      padding: 14px 28px;
+      border: 3px solid var(--ink);
+      background: var(--red);
+      box-shadow: 7px 7px 0 var(--ink);
+      color: #fff;
+      font-family: var(--font-display);
+      font-size: clamp(1.05rem, 1.7vw, 1.45rem);
+      font-weight: 900;
+      letter-spacing: 0.01em;
+      text-decoration: none;
+      text-transform: uppercase;
+      transform: rotate(-1deg);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .games__cta::after {
+      content: "↗";
+      margin-left: 11px;
+      font-size: 1.2em;
+    }
+
+    .games__cta:active {
+      transform: translate(3px, 3px) rotate(-1deg);
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+
+    .games__note {
+      max-width: 28ch;
+      margin: 0;
+      font-family: var(--font-hand);
+      font-size: clamp(19px, 2vw, 24px);
+      line-height: 1.1;
+      color: #5a5348;
+      transform: rotate(1deg);
+    }
+
+    .topbar__note a {
+      color: var(--red);
+      font-weight: 700;
+      text-decoration: none;
+      border-bottom: 2px solid currentColor;
+    }
+
     /* ---------- Footer ---------- */
 
     .footer {
@@ -907,6 +1119,30 @@
       .product:nth-child(3) {
         transform: rotate(-1deg);
       }
+
+      .games__grid {
+        grid-template-columns: 1fr;
+        gap: 34px;
+        max-width: 520px;
+        margin-inline: auto;
+      }
+
+      .game-card {
+        min-height: 0;
+      }
+
+      .game-card:nth-child(2),
+      .game-card:nth-child(3) {
+        margin-top: 0;
+      }
+
+      .game-card:nth-child(2) {
+        transform: rotate(1.2deg);
+      }
+
+      .game-card:nth-child(3) {
+        transform: rotate(-1deg);
+      }
     }
 
     @media (max-width: 620px) {
@@ -971,6 +1207,30 @@
 
       .catalog__note {
         font-size: 22px;
+      }
+
+      .games__head,
+      .games__intro {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+      }
+
+      .games__lead {
+        font-size: 28px;
+      }
+
+      .games__sub {
+        font-size: 18px;
+      }
+
+      .games__bottom {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .games__cta {
+        width: 100%;
       }
 
       .ticker__set {
@@ -1054,7 +1314,7 @@
       <span class="logo__mark" aria-hidden="true"></span>
       ПРИВЕТКА
     </a>
-    <p class="topbar__note"><span class="live-dot" aria-hidden="true"></span>приём заявок открыт</p>
+    <p class="topbar__note"><span class="live-dot" aria-hidden="true"></span>приём заявок открыт <a href="#games">игры ↓</a></p>
   </header>
 
   <main id="top">
@@ -1185,10 +1445,10 @@
     <div class="ticker" aria-hidden="true">
       <div class="ticker__track">
         <div class="ticker__set">
-          <span>ПОДАТЬ ЗАЯВКУ</span><span>ПРИВАТКЕ.РУ</span><span>ГОЙ СТАНДАРТНЫЙ</span><span>ГОЙ ПОБОЛЬБШЕ</span><span>ГОЙ В КВАДРАТЕ</span><span>ФОВР.НОЛЬ!!</span>
+          <span>ПОДАТЬ ЗАЯВКУ</span><span>ПРИВАТКЕ.РУ</span><span>ИГРЫ С БРАТАНОМ</span><span>ГОЙ СТАНДАРТНЫЙ</span><span>ГОЙ ПОБОЛЬБШЕ</span><span>ГОЙ В КВАДРАТЕ</span><span>ФОВР.НОЛЬ!!</span>
         </div>
         <div class="ticker__set">
-          <span>ПОДАТЬ ЗАЯВКУ</span><span>ПРИВАТКЕ.РУ</span><span>ГОЙ СТАНДАРТНЫЙ</span><span>ГОЙ ПОБОЛЬБШЕ</span><span>ГОЙ В КВАДРАТЕ</span><span>ФОВР.НОЛЬ!!</span>
+          <span>ПОДАТЬ ЗАЯВКУ</span><span>ПРИВАТКЕ.РУ</span><span>ИГРЫ С БРАТАНОМ</span><span>ГОЙ СТАНДАРТНЫЙ</span><span>ГОЙ ПОБОЛЬБШЕ</span><span>ГОЙ В КВАДРАТЕ</span><span>ФОВР.НОЛЬ!!</span>
         </div>
       </div>
     </div>
@@ -1223,6 +1483,49 @@
           <div class="product__art" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
           <span class="product__buy">Купить</span>
         </a>
+      </div>
+    </section>
+
+    <section class="games" id="games" aria-labelledby="games-title">
+      <div class="games__head">
+        <h2 class="catalog__title" id="games-title">ИГРЫ</h2>
+        <p class="catalog__note">бесплатно, но с последствиями</p>
+      </div>
+
+      <div class="games__intro">
+        <p class="games__lead">Братан открыл аркаду. Три игры, анимация, он же соперник.</p>
+        <p class="games__sub">награды и сытость — в приватке</p>
+      </div>
+
+      <div class="games__grid">
+        <a class="game-card game-card--pong" href="webapp/?g=pong" target="_blank" rel="noopener" aria-label="Играть в пингпонг с Братаном">
+          <span class="tape game-card__tape" aria-hidden="true"></span>
+          <span class="game-card__icon" aria-hidden="true">🏓</span>
+          <span class="game-card__name">пингпонг</span>
+          <span class="game-card__meta">до 5 очков · двигай платформу пальцем</span>
+          <span class="game-card__play">играть →</span>
+        </a>
+
+        <a class="game-card game-card--chess" href="webapp/?g=chess" target="_blank" rel="noopener" aria-label="Играть в шахматы с Братаном">
+          <span class="tape game-card__tape" aria-hidden="true"></span>
+          <span class="game-card__icon" aria-hidden="true">♟</span>
+          <span class="game-card__name">шахматы</span>
+          <span class="game-card__meta">ты белые · братан чёрный · без пощады</span>
+          <span class="game-card__play">играть →</span>
+        </a>
+
+        <a class="game-card game-card--ttt" href="webapp/?g=ttt" target="_blank" rel="noopener" aria-label="Играть в крестики-нолики с Братаном">
+          <span class="tape game-card__tape" aria-hidden="true"></span>
+          <span class="game-card__icon" aria-hidden="true">🐟</span>
+          <span class="game-card__name">крестики-нолики</span>
+          <span class="game-card__meta">🐟 против 🐝 · три в ряд и ты легенда</span>
+          <span class="game-card__play">играть →</span>
+        </a>
+      </div>
+
+      <div class="games__bottom">
+        <a class="games__cta" href="webapp/" target="_blank" rel="noopener">открыть аркаду</a>
+        <p class="games__note">игры открываются в Telegram WebApp или браузере · заявка не нужна</p>
       </div>
     </section>
   </main>
