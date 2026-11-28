@@ -302,7 +302,7 @@ def random_observation(rng: random.Random | None = None) -> str:
     ])
 
 
-MENTION_RE = re.compile(r"(?<![\w@])@([A-Za-z0-9_]{3,32})")
+MENTION_RE = re.compile(r"@([A-Za-z0-9_]{3,32})")
 
 
 def strip_pings(text: str) -> str:
