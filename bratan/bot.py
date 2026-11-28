@@ -197,6 +197,18 @@ class BratanBot:
             text=text, url=f"https://t.me/{self.username}?start={payload}"
         )
 
+    async def _send_native_keyboard(self, message: Message, session: str, game: str | None):
+        url = self._webapp_url(session, game)
+        keyboard = ReplyKeyboardMarkup(
+            keyboard=[[KeyboardButton(text="🎮 играть", web_app=WebAppInfo(url=url))]],
+            resize_keyboard=True,
+            one_time_keyboard=True,
+        )
+        await message.answer(
+            "нативная Mini App. награда засчитается сама, когда игра закончится.",
+            reply_markup=keyboard,
+        )
+
     async def _open_native_games(self, message: Message, payload: str):
         data = payload[6:] if payload.startswith("games_") else ""
         if len(data) not in (10, 11):
@@ -208,16 +220,28 @@ class BratanBot:
         if chat_id is None:
             await message.answer("сессия протухла. открой игру заново")
             return
-        url = self._webapp_url(session, game)
-        keyboard = ReplyKeyboardMarkup(
-            keyboard=[[KeyboardButton(text="🎮 играть", web_app=WebAppInfo(url=url))]],
-            resize_keyboard=True,
-            one_time_keyboard=True,
-        )
-        await message.answer(
-            "нативная Mini App. награда засчитается сама, когда игра закончится.",
-            reply_markup=keyboard,
-        )
+        await self._send_native_keyboard(message, session, game)
+
+    async def _is_group_member(self, user_id: int) -> bool:
+        if not self.config.chat_id:
+            return True
+        try:
+            member = await self.bot.get_chat_member(self.config.chat_id, user_id)
+        except Exception:  # noqa: BLE001 - user left or bot lost access
+            return False
+        status = str(getattr(member, "status", ""))
+        if status == "restricted":
+            return bool(getattr(member, "is_member", False))
+        return status in ("creator", "administrator", "member")
+
+    async def _handle_dm_game(self, message: Message, command: str):
+        if not await self._is_group_member(message.from_user.id):
+            await message.answer("игры доступны участникам приватки")
+            return
+        game = None if command == "play" else command
+        chat_id = self.config.chat_id or message.chat.id
+        session = self.store.create_webapp_session(chat_id, message.from_user.id)
+        await self._send_native_keyboard(message, session, game)
 
     async def _handle_webapp_data(self, message: Message):
         try:
@@ -335,6 +359,11 @@ class BratanBot:
                 message.chat.type == "private" or self._allowed(message)
             ):
                 await self._handle_claim(message, payload)
+                return
+        if message.chat.type == "private" and raw.startswith("/"):
+            command = self._command(raw)
+            if command in ("play", "pong", "chess", "ttt"):
+                await self._handle_dm_game(message, command)
                 return
         if not self._allowed(message):
             if message.chat.type == "private":
