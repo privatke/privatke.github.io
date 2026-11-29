@@ -46,6 +46,9 @@ class Config:
     history_size: int
     max_reply_chars: int
     webapp_url: str
+    nvidia_api_key: str
+    nvidia_model: str
+    nvidia_base_url: str
 
 
 def load_config(require_token: bool = True) -> Config:
@@ -68,8 +71,16 @@ def load_config(require_token: bool = True) -> Config:
         chat_id = None
 
     brain = os.environ.get("BRATAN_BRAIN", "opencode").strip().lower()
-    if brain not in ("opencode", "rules"):
+    if brain not in ("opencode", "nvidia", "rules"):
         brain = "opencode"
+
+    nvidia_api_key = os.environ.get("NVIDIA_API_KEY", "").strip()
+    nvidia_model = os.environ.get(
+        "BRATAN_NVIDIA_MODEL", "nvidia/nemotron-3-ultra-550b-a55b"
+    ).strip()
+    nvidia_base_url = os.environ.get(
+        "BRATAN_NVIDIA_URL", "https://integrate.api.nvidia.com/v1"
+    ).strip().rstrip("/")
 
     try:
         reply_chance = float(os.environ.get("BRATAN_REPLY_CHANCE", "0.08"))
@@ -117,4 +128,7 @@ def load_config(require_token: bool = True) -> Config:
         history_size=history_size,
         max_reply_chars=max_reply_chars,
         webapp_url=webapp_url,
+        nvidia_api_key=nvidia_api_key,
+        nvidia_model=nvidia_model,
+        nvidia_base_url=nvidia_base_url,
     )

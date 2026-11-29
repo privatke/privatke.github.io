@@ -27,7 +27,7 @@ Telegram-бот «Братан»: которыба, которая живёт в
 - Пассивно кормится сообщениями: чем живее чат, тем сытнее Братан.
 - Раз в ~10 часов сам пишет статус в активный чат.
 - Умирает, если его 36 часов не кормить, и ждёт `/revive`.
-- Мозг — OpenCode через локальный мост Capri. Если мост недоступен, отвечает шаблонами.
+- Мозг — NVIDIA API (`nemotron-3-ultra`). Если API недоступен, отвечает шаблонами.
 
 ## Игры
 
@@ -136,15 +136,29 @@ python -m bratan
 
 ## Мозг
 
-По умолчанию `BRATAN_BRAIN=opencode`: бот берёт локальный сервис OpenCode через `capri-opencode-bridge`, но со своей ролью, а не с ролью Капри. Ответ обычно занимает 3–10 секунд; на это время в чате показывается «печатает…».
+Сейчас бот работает через **NVIDIA API**:
 
-Если мост или OpenCode недоступен, бот переключается на шаблонные ответы. Проверить:
+```env
+BRATAN_BRAIN=nvidia
+NVIDIA_API_KEY=...
+BRATAN_NVIDIA_MODEL=nvidia/nemotron-3-ultra-550b-a55b
+```
+
+Ответ обычно занимает 3–10 секунд; на это время в чате показывается «печатает…». Ключ хранится только в `.env` и не коммитится.
+
+Если NVIDIA недоступен, бот переключается на шаблонные ответы. Проверить:
 
 ```powershell
 python -m bratan --brain-test
 ```
 
-Чтобы вообще не использовать LLM:
+Можно вернуть локальный OpenCode-мост:
+
+```env
+BRATAN_BRAIN=opencode
+```
+
+Или вообще выключить LLM:
 
 ```env
 BRATAN_BRAIN=rules
@@ -156,7 +170,10 @@ BRATAN_BRAIN=rules
 |---|---|---|
 | `BRATAN_BOT_TOKEN` | — | токен от BotFather, обязателен |
 | `BRATAN_CHAT_ID` | пусто | если задан, бот живёт только в этом чате |
-| `BRATAN_BRAIN` | `opencode` | `opencode` или `rules` |
+| `BRATAN_BRAIN` | `opencode` (в `.env` — `nvidia`) | `nvidia`, `opencode` или `rules` |
+| `NVIDIA_API_KEY` | — | ключ NVIDIA API, только в `.env` |
+| `BRATAN_NVIDIA_MODEL` | `nvidia/nemotron-3-ultra-550b-a55b` | модель NVIDIA |
+| `BRATAN_NVIDIA_URL` | `https://integrate.api.nvidia.com/v1` | базовый URL NVIDIA |
 | `BRATAN_BRIDGE_DIR` | `capri-opencode-bridge` | папка моста |
 | `BRATAN_DB` | `bratan/data/bratan.sqlite3` | файл состояния |
 | `BRATAN_WEBAPP_URL` | `https://privatke.github.io/webapp/` | HTTPS-адрес Mini App; пусто — только текстовые игры |
@@ -176,7 +193,7 @@ BRATAN_BRAIN=rules
 
 **`Не задан BRATAN_BOT_TOKEN`.** Файл `.env` лежит не там. Он ищется в корне проекта и в папке `bratan`.
 
-**Мозг отвечает шаблонами.** Проверь `python -m bratan --brain-test`. Нужен запущенный OpenCode и мост. Пока мост лежит, бот продолжает работать на шаблонах.
+**Мозг отвечает шаблонами.** Проверь `python -m bratan --brain-test` и `python -m bratan --check`: должен быть задан `NVIDIA_API_KEY`, а `BRATAN_BRAIN=nvidia`. Если NVIDIA отвечает ошибкой или лимитом, бот продолжает работать на шаблонах.
 
 **Кракозябры в консоли.** Запускай через `bratan\run.cmd` — там включён UTF-8. Или `set PYTHONIOENCODING=utf-8`.
 
@@ -184,9 +201,9 @@ BRATAN_BRAIN=rules
 
 ## Безопасность
 
-- Не коммить `.env` — токен уже в `.gitignore`.
-- Бот читает сообщения чата и отправляет последние 10 в локальный OpenCode. Не добавляй его в чаты, где это нежелательно.
-- Если токен утёк — `/revoke` в BotFather и новый токен в `.env`.
+- Не коммить `.env` — токен и ключ уже в `.gitignore`.
+- Бот читает сообщения чата и отправляет последние 10 в NVIDIA API. Не добавляй его в чаты, где это нежелательно.
+- Если токен бота утёк — `/revoke` в BotFather; если ключ NVIDIA — перевыпусти его в NVIDIA и обнови `.env`.
 
 ## Что дальше
 

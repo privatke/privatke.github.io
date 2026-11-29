@@ -9,6 +9,7 @@ import logging
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from collections import deque
 from pathlib import Path
@@ -29,7 +30,8 @@ log = logging.getLogger("bratan.brain")
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 FEEDING_RE = re.compile(
-    r"корм|кормил|кормит|покорми|кормилец|жрат|жрать|\bед[аыу]\b|голод|сыт|feed",
+    r"корм|кормил|кормит|покорми|кормилец|жрат|жрать|поесть|\bед[аыу]\b|"
+    r"голод|сыт|живот|пузо|брюхо|feed",
     re.I,
 )
 
@@ -119,11 +121,100 @@ class OpenCodeClient:
             raise
 
 
+class NvidiaClient:
+    """OpenAI-compatible client for NVIDIA's hosted chat completions."""
+
+    def __init__(self, config: Config):
+        self.api_key = config.nvidia_api_key
+        self.model = config.nvidia_model
+        self.base_url = config.nvidia_base_url
+        self.retry_after = 0.0
+        if self.api_key:
+            log.info("NVIDIA brain ready: %s", self.model)
+        else:
+            log.warning("NVIDIA_API_KEY is empty; using rules")
+
+    @property
+    def ready(self) -> bool:
+        return bool(self.api_key)
+
+    def chat(self, messages) -> str:
+        if not self.ready:
+            raise RuntimeError("NVIDIA key is not set")
+        if time.time() < self.retry_after:
+            raise RuntimeError("NVIDIA cooldown")
+        payload = json.dumps(
+            {
+                "model": self.model,
+                "messages": messages,
+                "temperature": 0.85,
+                "top_p": 0.9,
+                "max_tokens": 400,
+                "stream": False,
+            },
+            ensure_ascii=False,
+        ).encode("utf-8")
+        request = urllib.request.Request(
+            self.base_url + "/chat/completions",
+            data=payload,
+            method="POST",
+            headers={
+                "Content-Type": "application/json; charset=utf-8",
+                "Accept": "application/json",
+                "Authorization": "Bearer " + self.api_key,
+            },
+        )
+        try:
+            with _opener.open(request, timeout=45) as response:
+                data = json.loads(response.read().decode("utf-8"))
+            choice = (data.get("choices") or [{}])[0]
+            text = (choice.get("message") or {}).get("content")
+            if not isinstance(text, str) or not text.strip():
+                raise RuntimeError("empty answer")
+            return text.strip()
+        except urllib.error.HTTPError as error:
+            log.warning("nvidia HTTP %s", error.code)
+            self.retry_after = time.time() + 60
+            raise
+        except Exception as error:
+            log.warning("nvidia request failed: %s", type(error).__name__)
+            self.retry_after = time.time() + 60
+            raise
+
+
 class Brain:
     def __init__(self, config: Config):
         self.config = config
         self.client = OpenCodeClient(config.bridge_dir) if config.brain == "opencode" else None
+        self.nvidia = NvidiaClient(config) if config.brain == "nvidia" else None
         self.recent: deque[str] = deque(maxlen=12)
+
+    def build_messages(self, state, history):
+        system = (
+            PERSONA
+            + "\n\nСОСТОЯНИЕ:\n"
+            + state_prompt(state)
+            + "\n\nОтветь на последнее сообщение. Одно или два предложения, максимум 25 слов. "
+            "Без эмодзи, без списков, без кавычек. Не повторяй чужие фразы."
+        )
+        messages = [{"role": "system", "content": system}]
+        for name, text, is_bot in history[-10:]:
+            if is_bot:
+                messages.append({"role": "assistant", "content": text[:300]})
+            else:
+                messages.append({"role": "user", "content": f"{name or 'гой'}: {text[:300]}"})
+        return messages
+
+    def _clean_llm_answer(self, raw, last, state) -> str:
+        answer = sanitize_reply(raw, self.config.max_reply_chars)
+        if answer and not _food_topic(last):
+            answer = _strip_feeding(answer)
+            if not answer:
+                answer = rules_reply(last, state, list(self.recent))
+                answer = _strip_feeding(answer)
+            if not answer:
+                answer = tone_line(state)
+        return answer
 
     def build_prompt(self, state, history) -> str:
         lines = [
@@ -154,20 +245,30 @@ class Brain:
         if is_feed_refusal(last):
             return refusal_line(state)
 
+        if self.nvidia and self.nvidia.ready:
+            messages = self.build_messages(state, history)
+            try:
+                raw = await asyncio.wait_for(
+                    asyncio.to_thread(self.nvidia.chat, messages), timeout=50
+                )
+                answer = self._clean_llm_answer(raw, last, state)
+                if answer:
+                    log.info(
+                        "nvidia reply: messages=%s answer=%s chars in %.1fs",
+                        len(messages), len(answer), time.time() - started,
+                    )
+                    return answer
+                log.info("nvidia answer had no Russian; using rules")
+            except Exception as error:  # noqa: BLE001
+                log.warning("nvidia failed (%s); using rules", type(error).__name__)
+
         if self.client and self.client.ready:
             prompt = self.build_prompt(state, history)
             try:
                 raw = await asyncio.wait_for(
                     asyncio.to_thread(self.client.generate, prompt), timeout=28
                 )
-                answer = sanitize_reply(raw, self.config.max_reply_chars)
-                if answer and not _food_topic(last):
-                    answer = _strip_feeding(answer)
-                    if not answer:
-                        answer = rules_reply(last, state, list(self.recent))
-                        answer = _strip_feeding(answer)
-                    if not answer:
-                        answer = tone_line(state)
+                answer = self._clean_llm_answer(raw, last, state)
                 if answer:
                     log.info(
                         "opencode reply: prompt=%s chars answer=%s chars in %.1fs",

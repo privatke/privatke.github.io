@@ -37,7 +37,8 @@ def describe(config) -> str:
         f"bridge: {config.bridge_dir} ({'есть' if bridge.exists() else 'нет'})\n"
         f"reply_chance: {config.reply_chance}\n"
         f"status_hours: {config.status_hours}\n"
-        f"webapp: {config.webapp_url or 'выключен'}"
+        f"webapp: {config.webapp_url or 'выключен'}\n"
+        f"nvidia: {config.nvidia_model} (ключ {'задан' if config.nvidia_api_key else 'НЕ задан'})"
     )
 
 

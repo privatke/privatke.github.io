@@ -303,6 +303,7 @@ def random_observation(rng: random.Random | None = None) -> str:
 
 
 MENTION_RE = re.compile(r"@([A-Za-z0-9_]{3,32})")
+EMOJI_RE = re.compile(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]+")
 
 
 def strip_pings(text: str) -> str:
@@ -316,6 +317,7 @@ def sanitize_reply(text: str, max_chars: int = 240) -> str:
     text = str(text).replace("\u200b", "").replace("\ufeff", "")
     text = re.sub(r"```.*?```", " ", text, flags=re.S)
     text = re.sub(r"[*_`#]+", "", text)
+    text = EMOJI_RE.sub("", text)
     text = re.sub(r"\s+", " ", text).strip()
     text = text.strip(' "\'«»“”')
     text = re.sub(r"^(братан|брат|assistant|ответ)\s*[:—-]\s*", "", text, flags=re.I)
