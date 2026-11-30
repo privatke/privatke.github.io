@@ -52,6 +52,15 @@
             </span>
             <span class="card-reward">+15<br>настроения</span>
           </button>
+
+          <button class="card card-wordle" data-game="wordle" type="button">
+            <span class="card-icon">🟩</span>
+            <span class="card-copy">
+              <span class="card-name">wordle</span>
+              <span class="card-meta">5 букв · 6 попыток · −5 сытости · −10 энергии</span>
+            </span>
+            <span class="card-reward">+15<br>настроения</span>
+          </button>
         </div>
 
         <p class="foot">настроение капает и за победу, и за поражение. жиза.</p>
@@ -90,6 +99,18 @@
         </div>
         <div id="ttt-board" class="ttt-board" aria-label="крестики-нолики"></div>
         <p class="hint">ты 🐟 · братан 🐝</p>
+      </section>
+
+      <section id="wordle" class="screen">
+        <div class="game-head">
+          <div>
+            <p class="kicker">wordle</p>
+            <div class="status" id="wordle-status">угадай слово из 5 букв</div>
+          </div>
+        </div>
+        <div id="wordle-board" class="wordle-board" aria-label="wordle"></div>
+        <div id="wordle-keyboard" class="wordle-keyboard" aria-label="клавиатура wordle"></div>
+        <p class="hint">6 попыток · ввод — проверить · backspace — стереть</p>
       </section>
     </main>
 

@@ -1,4 +1,5 @@
 import { Chess } from "./chess.js";
+import { WORDS, WORD_SET } from "./words.js";
 
 const tg = window.Telegram?.WebApp;
 const params = new URLSearchParams(window.location.search);
@@ -12,6 +13,7 @@ const screens = {
   pong: document.getElementById("pong"),
   chess: document.getElementById("chess"),
   ttt: document.getElementById("ttt"),
+  wordle: document.getElementById("wordle"),
 };
 const backBtn = document.getElementById("back");
 const overlay = document.getElementById("overlay");
@@ -23,11 +25,12 @@ const claimBtn = document.getElementById("claim");
 const againBtn = document.getElementById("again");
 const toast = document.getElementById("toast");
 
-const GAME_NAMES = { pong: "пингпонг", chess: "шахматы", ttt: "крестики-нолики" };
+const GAME_NAMES = { pong: "пингпонг", chess: "шахматы", ttt: "крестики-нолики", wordle: "wordle" };
 const REWARDS = {
   pong: "−10 сытости · −15 энергии · +20 настроения",
   chess: "−15 сытости · −20 энергии · +25 настроения",
   ttt: "−5 сытости · −10 энергии · +15 настроения",
+  wordle: "−5 сытости · −10 энергии · +15 настроения",
 };
 
 let currentGame = null;
@@ -81,6 +84,7 @@ function stopGame(game) {
   if (game === "pong") stopPong();
   if (game === "chess") stopChess();
   if (game === "ttt") stopTtt();
+  if (game === "wordle") stopWordle();
 }
 
 function startGame(game) {
@@ -93,6 +97,7 @@ function startGame(game) {
   if (game === "pong") startPong();
   if (game === "chess") startChess();
   if (game === "ttt") startTtt();
+  if (game === "wordle") startWordle();
 }
 
 function goHome() {
@@ -160,7 +165,7 @@ function settle() {
       console.warn(error);
     }
   }
-  const gameCode = { pong: "p", chess: "c", ttt: "t" }[lastGame];
+  const gameCode = { pong: "p", chess: "c", ttt: "t", wordle: "w" }[lastGame];
   const resultCode = { win: "w", lose: "l", draw: "d" }[lastResult];
   if (!gameCode || !resultCode) {
     showToast("не понял результат. попробуй ещё");
@@ -730,6 +735,194 @@ function tttResult() {
   }
   return false;
 }
+
+/* ---------------- wordle ---------------- */
+
+const wordleBoardEl = document.getElementById("wordle-board");
+const wordleKeyboardEl = document.getElementById("wordle-keyboard");
+const wordleStatus = document.getElementById("wordle-status");
+const WORDLE = {
+  answer: "",
+  guesses: [],
+  states: [],
+  current: "",
+  keys: {},
+  over: false,
+  revealRow: -1,
+  timer: 0,
+};
+const KEY_ROWS = [
+  "йцукенгшщзхъ".split(""),
+  "фывапролджэ".split(""),
+  ["enter", ..."ячсмитьбю".split(""), "back"],
+];
+
+function startWordle() {
+  stopWordle();
+  const pool = WORDS.length ? WORDS : ["слово"];
+  WORDLE.answer = pool[Math.floor(Math.random() * pool.length)];
+  WORDLE.guesses = [];
+  WORDLE.states = [];
+  WORDLE.current = "";
+  WORDLE.keys = {};
+  WORDLE.over = false;
+  WORDLE.revealRow = -1;
+  wordleStatus.textContent = "угадай слово из 5 букв";
+  renderWordle();
+  renderWordleKeyboard();
+}
+
+function stopWordle() {
+  window.clearTimeout(WORDLE.timer);
+}
+
+function wordleState(guess, answer) {
+  const result = Array(5).fill("absent");
+  const counts = {};
+  for (let i = 0; i < 5; i += 1) {
+    if (guess[i] === answer[i]) result[i] = "correct";
+    else counts[answer[i]] = (counts[answer[i]] || 0) + 1;
+  }
+  for (let i = 0; i < 5; i += 1) {
+    if (result[i] === "correct") continue;
+    if ((counts[guess[i]] || 0) > 0) {
+      result[i] = "present";
+      counts[guess[i]] -= 1;
+    }
+  }
+  return result;
+}
+
+function renderWordle() {
+  wordleBoardEl.innerHTML = "";
+  for (let row = 0; row < 6; row += 1) {
+    const rowEl = document.createElement("div");
+    rowEl.className = "wordle-row";
+    for (let col = 0; col < 5; col += 1) {
+      const tile = document.createElement("div");
+      tile.className = "wordle-tile";
+      let letter = "";
+      if (row < WORDLE.guesses.length) {
+        letter = WORDLE.guesses[row][col];
+        tile.classList.add(WORDLE.states[row][col]);
+        if (row === WORDLE.revealRow) tile.classList.add("reveal");
+      } else if (row === WORDLE.guesses.length && col < WORDLE.current.length) {
+        letter = WORDLE.current[col];
+        tile.classList.add("filled");
+      }
+      tile.textContent = letter;
+      rowEl.appendChild(tile);
+    }
+    wordleBoardEl.appendChild(rowEl);
+  }
+}
+
+function renderWordleKeyboard() {
+  wordleKeyboardEl.innerHTML = "";
+  KEY_ROWS.forEach((keys) => {
+    const rowEl = document.createElement("div");
+    rowEl.className = "wordle-krow";
+    keys.forEach((key) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "wordle-key";
+      button.textContent = key === "back" ? "⌫" : key === "enter" ? "ввод" : key;
+      if (key === "enter" || key === "back") button.classList.add("wide");
+      const state = WORDLE.keys[key];
+      if (state) button.classList.add(state);
+      button.addEventListener("click", () => wordleKey(key));
+      rowEl.appendChild(button);
+    });
+    wordleKeyboardEl.appendChild(rowEl);
+  });
+}
+
+function wordleShake(message) {
+  wordleBoardEl.classList.remove("shake");
+  void wordleBoardEl.offsetWidth;
+  wordleBoardEl.classList.add("shake");
+  window.setTimeout(() => wordleBoardEl.classList.remove("shake"), 320);
+  if (message) showToast(message);
+  haptic("error");
+}
+
+function wordleKey(key) {
+  if (!currentGame || currentGame !== "wordle" || WORDLE.over) return;
+  if (key === "enter") {
+    submitWordle();
+    return;
+  }
+  if (key === "back") {
+    WORDLE.current = WORDLE.current.slice(0, -1);
+    renderWordle();
+    return;
+  }
+  if (/^[а-я]$/.test(key) && WORDLE.current.length < 5) {
+    WORDLE.current += key;
+    haptic("light");
+    renderWordle();
+  }
+}
+
+function submitWordle() {
+  if (WORDLE.current.length !== 5) {
+    wordleShake("нужно 5 букв");
+    return;
+  }
+  if (!WORD_SET.has(WORDLE.current)) {
+    wordleShake("такого слова нет");
+    return;
+  }
+  const guess = WORDLE.current;
+  const states = wordleState(guess, WORDLE.answer);
+  WORDLE.guesses.push(guess);
+  WORDLE.states.push(states);
+  WORDLE.current = "";
+  WORDLE.revealRow = WORDLE.guesses.length - 1;
+  for (let i = 0; i < 5; i += 1) {
+    const letter = guess[i];
+    const state = states[i];
+    const old = WORDLE.keys[letter];
+    if (state === "correct" || (state === "present" && old !== "correct") || (!old && state === "absent")) {
+      WORDLE.keys[letter] = state;
+    }
+  }
+  renderWordle();
+  renderWordleKeyboard();
+  haptic("light");
+  if (guess === WORDLE.answer) {
+    WORDLE.over = true;
+    wordleStatus.textContent = "угадал!";
+    WORDLE.timer = window.setTimeout(() => finishGame("wordle", "win", `${WORDLE.guesses.length}/6`), 500);
+    return;
+  }
+  if (WORDLE.guesses.length >= 6) {
+    WORDLE.over = true;
+    wordleStatus.textContent = `слово: ${WORDLE.answer}`;
+    WORDLE.timer = window.setTimeout(() => finishGame("wordle", "lose", `слово: ${WORDLE.answer}`), 500);
+    return;
+  }
+  wordleStatus.textContent = `попытка ${WORDLE.guesses.length + 1} из 6`;
+}
+
+window.addEventListener("keydown", (event) => {
+  if (currentGame !== "wordle") return;
+  if (event.key === "Enter") {
+    event.preventDefault();
+    wordleKey("enter");
+    return;
+  }
+  if (event.key === "Backspace") {
+    event.preventDefault();
+    wordleKey("back");
+    return;
+  }
+  const letter = event.key.toLowerCase().replace("ё", "е");
+  if (/^[а-я]$/.test(letter)) {
+    event.preventDefault();
+    wordleKey(letter);
+  }
+});
 
 /* ---------------- boot ---------------- */
 

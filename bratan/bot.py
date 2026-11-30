@@ -43,8 +43,11 @@ from .state import PetStore
 
 log = logging.getLogger("bratan.bot")
 
-KEYWORDS = ("братан", "которыба", "корм", "покорми", "рыба", "плавник", "дно")
-GAME_CODES = {"pong": "p", "chess": "c", "ttt": "t"}
+KEYWORDS = (
+    "братан", "которыба", "корм", "покорми", "рыба", "плавник", "дно",
+    "приватк", "булав", "хлеб", "еда", "жрат", "голод",
+)
+GAME_CODES = {"pong": "p", "chess": "c", "ttt": "t", "wordle": "w"}
 
 COMMANDS = {
     "start": "start",
@@ -72,6 +75,11 @@ COMMANDS = {
     "крестики": "ttt",
     "нолики": "ttt",
     "крестики-нолики": "ttt",
+    "cities": "cities",
+    "города": "cities",
+    "город": "cities",
+    "wordle": "wordle",
+    "вордл": "wordle",
     "cancel": "cancel",
     "отмена": "cancel",
     "top": "top",
@@ -81,8 +89,7 @@ COMMANDS = {
 }
 
 INTRO = (
-    f"я {BOT_NAME}, которыба. живу в приватке, ем сообщения и иногда говорю. "
-    "кормите меня, гладьте и не давайте утонуть.\n\n"
+    f"о, привет. я {BOT_NAME}, живу в приваткЕ. ты случайно не с едой? 🐟\n\n"
 )
 
 
@@ -120,6 +127,8 @@ class BratanBot:
             BotCommand(command="pong", description="пингпонг"),
             BotCommand(command="chess", description="шахматы"),
             BotCommand(command="ttt", description="крестики-нолики"),
+            BotCommand(command="cities", description="города (текст)"),
+            BotCommand(command="wordle", description="wordle (веб)"),
             BotCommand(command="top", description="кто кормит больше всех"),
             BotCommand(command="revive", description="воскресить Братана"),
             BotCommand(command="help", description="что я умею"),
@@ -215,7 +224,7 @@ class BratanBot:
             await message.answer("сессия протухла. открой игру заново")
             return
         session = data[:10]
-        game = {"p": "pong", "c": "chess", "t": "ttt"}.get(data[10:])
+        game = {"p": "pong", "c": "chess", "t": "ttt", "w": "wordle"}.get(data[10:])
         chat_id = self.store.get_webapp_session(session, message.from_user.id)
         if chat_id is None:
             await message.answer("сессия протухла. открой игру заново")
@@ -274,7 +283,7 @@ class BratanBot:
             await message.answer("не понял награду. открой игру заново")
             return
         session, game_code, result_code = data[:10], data[10], data[11]
-        game = {"p": "pong", "c": "chess", "t": "ttt"}.get(game_code)
+        game = {"p": "pong", "c": "chess", "t": "ttt", "w": "wordle"}.get(game_code)
         result = {"w": "win", "l": "lose", "d": "draw"}.get(result_code)
         if not game or not result:
             await message.answer("не понял награду. открой игру заново")
@@ -362,7 +371,7 @@ class BratanBot:
                 return
         if message.chat.type == "private" and raw.startswith("/"):
             command = self._command(raw)
-            if command in ("play", "pong", "chess", "ttt"):
+            if command in ("play", "pong", "chess", "ttt", "wordle"):
                 await self._handle_dm_game(message, command)
                 return
         if not self._allowed(message):
@@ -389,6 +398,10 @@ class BratanBot:
         chess_view = self.games.chess_move(message.chat.id, message.from_user.id, clean)
         if chess_view is not None:
             await self._send_game(message, chess_view)
+            return
+        cities_view = self.games.cities_move(message.chat.id, message.from_user.id, clean)
+        if cities_view is not None:
+            await self._send_game(message, cities_view)
             return
         level_up = self.store.on_message(state, now)
         self._remember(message.chat.id, name, clean)
@@ -567,6 +580,7 @@ class BratanBot:
                     [InlineKeyboardButton(text="🏓 текстовый пингпонг", callback_data="menu:pong")],
                     [InlineKeyboardButton(text="♟ текстовые шахматы", callback_data="menu:chess")],
                     [InlineKeyboardButton(text="🐟 текстовые крестики", callback_data="menu:ttt")],
+                    [InlineKeyboardButton(text="🏙 текстовые города", callback_data="menu:cities")],
                 ])
                 await message.answer(
                     "нативная Mini App откроется в личке с ботом. нажми Start, потом «🎮 играть». награда засчитается сама.",
@@ -576,24 +590,30 @@ class BratanBot:
                 text, keyboard = GameManager.menu()
                 await message.answer(text, reply_markup=keyboard)
             return
-        if command in ("pong", "chess", "ttt"):
+        if command in ("pong", "chess", "ttt", "wordle"):
             button = self._native_button(
                 chat_id, user_id, command, f"🎮 открыть {NAMES[command]}"
             )
             if button:
-                keyboard = InlineKeyboardMarkup(inline_keyboard=[
-                    [button],
-                    [InlineKeyboardButton(
+                rows = [[button]]
+                if command != "wordle":
+                    rows.append([InlineKeyboardButton(
                         text="текстовая версия", callback_data=f"menu:{command}"
-                    )],
-                ])
+                    )])
+                keyboard = InlineKeyboardMarkup(inline_keyboard=rows)
                 await message.answer(
                     f"нативная Mini App {NAMES[command]} откроется в личке. нажми Start, потом «🎮 играть». награда сама.",
                     reply_markup=keyboard,
                 )
+            elif command == "wordle":
+                await self._answer(message, "wordle есть только в веб-игре. включи BRATAN_WEBAPP_URL")
             else:
                 view = self.games.start(command, chat_id, user_id, state)
                 await self._send_game(message, view)
+            return
+        if command == "cities":
+            view = self.games.start("cities", chat_id, user_id, state)
+            await self._send_game(message, view)
             return
         if command == "cancel":
             await self._answer(message, self.games.cancel(chat_id, user_id))

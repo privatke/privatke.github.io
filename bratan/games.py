@@ -11,15 +11,24 @@ from dataclasses import dataclass, field
 import chess
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+from .cities import city_key, city_name, first_letter, next_letter, pick_city
 from .state import ChatState, PetStore
 
 COSTS = {
     "pong": (10.0, 15.0, 20.0),
     "chess": (15.0, 20.0, 25.0),
     "ttt": (5.0, 10.0, 15.0),
+    "cities": (5.0, 10.0, 15.0),
+    "wordle": (5.0, 10.0, 15.0),
 }
-NAMES = {"pong": "пингпонг", "chess": "шахматы", "ttt": "крестики-нолики"}
-TTL = {"pong": 30 * 60, "chess": 2 * 60 * 60, "ttt": 30 * 60}
+NAMES = {
+    "pong": "пингпонг",
+    "chess": "шахматы",
+    "ttt": "крестики-нолики",
+    "cities": "города",
+    "wordle": "wordle",
+}
+TTL = {"pong": 30 * 60, "chess": 2 * 60 * 60, "ttt": 30 * 60, "cities": 30 * 60}
 
 
 @dataclass
@@ -130,6 +139,66 @@ class TicTacToe(BaseGame):
             elif self._full():
                 self.result = "ничья. неплохо"
         return self.render()
+
+
+# ---------- cities ----------
+
+class Cities(BaseGame):
+    START = "Москва"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.used: set[str] = {city_key(self.START)}
+        self.last = self.START
+        self.required = next_letter(self.START)
+        self.result = ""
+        self.mistakes = 0
+
+    def render(self, note: str = "") -> GameView:
+        text = (
+            "🏙 города · ты против братана\n"
+            f"последний город: {self.last}\n"
+            f"тебе на: {self.required.upper()}\n"
+            f"названо: {len(self.used)}"
+        )
+        if self.result:
+            text += "\n\n" + self.result
+            return GameView(True, text, None, finished=True)
+        text += "\n\n" + (note or "пиши город")
+        return GameView(True, text)
+
+    def _miss(self, reason: str) -> GameView:
+        self.mistakes += 1
+        if self.mistakes >= 3:
+            self.result = "три промаха. братан выиграл, но настроение всё равно капнуло"
+            return self.render()
+        return GameView(False, reason=f"{reason} ({self.mistakes}/3)")
+
+    def move_text(self, text: str, user_id: int) -> GameView | None:
+        if user_id != self.user_id:
+            return None
+        if self.result:
+            return self.render()
+        name = city_name(text)
+        if not name:
+            return self._miss("не знаю такой город. попробуй ещё")
+        key = city_key(name)
+        if key in self.used:
+            return self._miss("этот город уже был")
+        if first_letter(name) != self.required:
+            return self._miss(f"надо город на {self.required.upper()}")
+        self.used.add(key)
+        self.last = name
+        self.mistakes = 0
+        self.required = next_letter(name)
+        bot_city = pick_city(self.required, self.used)
+        if not bot_city:
+            self.result = f"я не знаю город на {self.required.upper()}. ты выиграл, братан"
+            return self.render()
+        self.used.add(city_key(bot_city))
+        self.last = bot_city
+        self.required = next_letter(bot_city)
+        return self.render(f"братан: {bot_city}. тебе на {self.required.upper()}")
 
 
 # ---------- pong ----------
@@ -427,6 +496,8 @@ class GameManager:
             game = TicTacToe(game_id, chat_id, user_id, kind, COSTS[kind][2])
         elif kind == "pong":
             game = Pong(game_id, chat_id, user_id, kind, COSTS[kind][2])
+        elif kind == "cities":
+            game = Cities(game_id, chat_id, user_id, kind, COSTS[kind][2])
         else:
             game = Chess(game_id, chat_id, user_id, kind, COSTS[kind][2])
         return self._register(game, state)
@@ -462,6 +533,17 @@ class GameManager:
             return self._finish(game, view)
         return view
 
+    def cities_move(self, chat_id: int, user_id: int, text: str) -> GameView | None:
+        game = self._active(chat_id, user_id)
+        if game is None or game.kind != "cities":
+            return None
+        view = game.move_text(text, user_id)
+        if view is None:
+            return None
+        if view.finished:
+            return self._finish(game, view)
+        return view
+
     def cancel(self, chat_id: int, user_id: int) -> str:
         game = self._active(chat_id, user_id)
         if game is None:
@@ -475,11 +557,13 @@ class GameManager:
             "во что играем, братан?\n\n"
             "🏓 пингпонг — 10 сытости, 15 энергии, +20 настроения\n"
             "♟ шахматы — 15 сытости, 20 энергии, +25 настроения\n"
-            "🐟 крестики-нолики — 5 сытости, 10 энергии, +15 настроения"
+            "🐟 крестики-нолики — 5 сытости, 10 энергии, +15 настроения\n"
+            "🏙 города — 5 сытости, 10 энергии, +15 настроения"
         )
         keyboard = InlineKeyboardMarkup(inline_keyboard=[
             [InlineKeyboardButton(text="🏓 пингпонг", callback_data="menu:pong")],
             [InlineKeyboardButton(text="♟ шахматы", callback_data="menu:chess")],
             [InlineKeyboardButton(text="🐟 крестики-нолики", callback_data="menu:ttt")],
+            [InlineKeyboardButton(text="🏙 города", callback_data="menu:cities")],
         ])
         return text, keyboard

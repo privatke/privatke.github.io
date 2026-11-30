@@ -789,7 +789,7 @@
 
     .games__grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: clamp(20px, 3vw, 38px);
       align-items: start;
     }
@@ -814,13 +814,19 @@
     }
 
     .game-card:nth-child(3) {
-      margin-top: 8px;
+      margin-top: 0;
       transform: rotate(-1deg);
+    }
+
+    .game-card:nth-child(4) {
+      margin-top: 26px;
+      transform: rotate(1.2deg);
     }
 
     .game-card--pong { background: #e6f7f4; }
     .game-card--chess { background: #eee7fb; }
     .game-card--ttt { background: #fff1cf; }
+    .game-card--wordle { background: #e7f4e8; }
 
     .game-card__tape {
       top: -15px;
@@ -1133,6 +1139,10 @@
 
       .game-card:nth-child(2),
       .game-card:nth-child(3) {
+        margin-top: 0;
+      }
+
+      .game-card:nth-child(4) {
         margin-top: 0;
       }
 
@@ -1493,7 +1503,7 @@
       </div>
 
       <div class="games__intro">
-        <p class="games__lead">Братан открыл аркаду. Три игры, анимация, он же соперник.</p>
+        <p class="games__lead">Братан открыл аркаду. Четыре игры, анимация, он же соперник.</p>
         <p class="games__sub">награды и сытость — в приватке</p>
       </div>
 
@@ -1519,6 +1529,14 @@
           <span class="game-card__icon" aria-hidden="true">🐟</span>
           <span class="game-card__name">крестики-нолики</span>
           <span class="game-card__meta">🐟 против 🐝 · три в ряд и ты легенда</span>
+          <span class="game-card__play">играть →</span>
+        </a>
+
+        <a class="game-card game-card--wordle" href="webapp/?g=wordle" target="_blank" rel="noopener" aria-label="Играть в Wordle с Братаном">
+          <span class="tape game-card__tape" aria-hidden="true"></span>
+          <span class="game-card__icon" aria-hidden="true">🟩</span>
+          <span class="game-card__name">wordle</span>
+          <span class="game-card__meta">5 букв · 6 попыток · угадай слово</span>
           <span class="game-card__play">играть →</span>
         </a>
       </div>
