@@ -540,7 +540,7 @@ class BratanBot:
         if command == "feed":
             result = self.store.feed(state, user_id, name, now)
             if result["ok"]:
-                text = f"о, корм. ты лучший, братан. сытость {result['hunger']:.0f}/100"
+                text = f"о, корм. ты лучший, братан. сытость {result['hunger']:.0f}/100 · энергия {result['energy']:.0f}/100"
                 if result["gain"] < 10:
                     text += " я и так как шар, но приятно"
                 if result["level_up"]:

@@ -30,6 +30,7 @@ def run() -> int:
 
     fed = store.feed(state, 10, "@a", now)
     check("feed", fed["ok"] and state.hunger > 60, str(fed))
+    check("feed energy", state.energy == min(100.0, 70.0 + 25.0), f"energy={state.energy:.1f}")
 
     early = store.feed(state, 10, "@a", now + 60)
     check("feed cooldown", not early["ok"], str(early))

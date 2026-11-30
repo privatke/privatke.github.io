@@ -364,7 +364,7 @@ class PetStore:
             gain, xp = 18, 10
         state.hunger = _clamp(state.hunger + gain)
         state.mood = _clamp(state.mood + 4)
-        state.energy = _clamp(state.energy + 2)
+        state.energy = _clamp(state.energy + 25)
         state.fed_total += 1
         state.last_fed = now
         user.fed += 1
@@ -376,6 +376,7 @@ class PetStore:
             "ok": True,
             "gain": gain,
             "hunger": state.hunger,
+            "energy": state.energy,
             "level_up": level_up,
             "level": level_info(state.xp)[0],
             "title": level_info(state.xp)[1],
