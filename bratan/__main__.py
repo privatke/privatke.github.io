@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import base64
 import gzip
+import hashlib
 import logging
 import os
 import sys
@@ -49,17 +50,22 @@ def describe(config) -> str:
 
 
 def seed_database(config):
-    """One-shot state migration: BRATAN_SEED_DB_GZ_B64 -> db_path."""
+    """One-shot state migration: BRATAN_SEED_DB_GZ_B64 -> db_path.
+
+    The marker stores the payload digest, so setting a new seed value replaces
+    the database again while the same seed is applied only once.
+    """
     raw = os.environ.get("BRATAN_SEED_DB_GZ_B64", "").strip()
     if not raw:
         return
     target = Path(config.db_path)
     marker = target.with_name(target.name + ".seeded")
-    if marker.exists():
-        return
     log = logging.getLogger("bratan")
     try:
         payload = gzip.decompress(base64.b64decode(raw))
+        digest = hashlib.sha256(payload).hexdigest()
+        if marker.exists() and marker.read_text(encoding="utf-8").strip() == digest:
+            return
         target.parent.mkdir(parents=True, exist_ok=True)
         tmp = target.with_name(target.name + ".seed-tmp")
         tmp.write_bytes(payload)
@@ -68,7 +74,7 @@ def seed_database(config):
             if path.exists():
                 path.unlink()
         os.replace(tmp, target)
-        marker.write_text("seeded\n", encoding="utf-8")
+        marker.write_text(digest + "\n", encoding="utf-8")
         log.info("database seeded at %s (%s bytes)", target, len(payload))
     except Exception:  # noqa: BLE001 - never block startup on migration
         log.exception("failed to seed database")
