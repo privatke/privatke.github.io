@@ -10,6 +10,20 @@ PACKAGE = Path(__file__).resolve().parent
 ROOT = PACKAGE.parent
 
 
+def _data_dir() -> Path:
+    override = os.environ.get("BRATAN_DATA_DIR", "").strip()
+    if override:
+        candidate = Path(override)
+        return candidate if candidate.is_absolute() else ROOT / candidate
+    # FadeHost and similar PaaS containers keep everything under /data.
+    if os.name != "nt" and Path("/data").is_dir():
+        return Path("/data")
+    return PACKAGE / "data"
+
+
+DATA_DIR = _data_dir()
+
+
 def _read_env(path: Path) -> None:
     if not path.exists():
         return
@@ -55,7 +69,12 @@ def load_config(require_token: bool = True) -> Config:
     _read_env(PACKAGE / ".env")
     _read_env(ROOT / ".env")
 
-    token = os.environ.get("BRATAN_BOT_TOKEN", "").strip()
+    token = (
+        os.environ.get("BRATAN_BOT_TOKEN")
+        or os.environ.get("TELEGRAM_BOT_TOKEN")
+        or os.environ.get("BOT_TOKEN")
+        or ""
+    ).strip()
     if require_token and not token:
         raise SystemExit(
             "Не задан BRATAN_BOT_TOKEN.\n"
@@ -121,7 +140,7 @@ def load_config(require_token: bool = True) -> Config:
         chat_id=chat_id,
         brain=brain,
         bridge_dir=_path(os.environ.get("BRATAN_BRIDGE_DIR", ""), ROOT / "capri-opencode-bridge"),
-        db_path=_path(os.environ.get("BRATAN_DB", ""), PACKAGE / "data" / "bratan.sqlite3"),
+        db_path=_path(os.environ.get("BRATAN_DB", ""), DATA_DIR / "bratan.sqlite3"),
         reply_chance=reply_chance,
         status_hours=status_hours,
         min_reply_gap=min_reply_gap,

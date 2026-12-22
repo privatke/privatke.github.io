@@ -1,0 +1,14 @@
+services:
+  bratan:
+    build:
+      context: .
+      dockerfile: bratan/Dockerfile
+    container_name: bratan
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+      PYTHONIOENCODING: "utf-8"
+    volumes:
+      - ./bratan/data:/app/bratan/data

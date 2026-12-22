@@ -9,19 +9,22 @@ import sys
 import time
 from pathlib import Path
 
-from .config import PACKAGE, load_config
+from .config import DATA_DIR, load_config
 
 
 def setup_logging():
-    data = PACKAGE / "data"
-    data.mkdir(parents=True, exist_ok=True)
+    handlers: list[logging.Handler] = [logging.StreamHandler(sys.stdout)]
+    try:
+        data = DATA_DIR
+        data.mkdir(parents=True, exist_ok=True)
+        handlers.insert(0, logging.FileHandler(data / "bratan.log", encoding="utf-8"))
+    except OSError:
+        # Read-only code directory on some hosts: console logging still works.
+        pass
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-        handlers=[
-            logging.FileHandler(data / "bratan.log", encoding="utf-8"),
-            logging.StreamHandler(sys.stdout),
-        ],
+        handlers=handlers,
         force=True,
     )
 
