@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
+import gzip
 import logging
+import os
 import sys
 import time
 from pathlib import Path
@@ -43,6 +46,32 @@ def describe(config) -> str:
         f"webapp: {config.webapp_url or 'выключен'}\n"
         f"nvidia: {config.nvidia_model} (ключ {'задан' if config.nvidia_api_key else 'НЕ задан'})"
     )
+
+
+def seed_database(config):
+    """One-shot state migration: BRATAN_SEED_DB_GZ_B64 -> db_path."""
+    raw = os.environ.get("BRATAN_SEED_DB_GZ_B64", "").strip()
+    if not raw:
+        return
+    target = Path(config.db_path)
+    marker = target.with_name(target.name + ".seeded")
+    if marker.exists():
+        return
+    log = logging.getLogger("bratan")
+    try:
+        payload = gzip.decompress(base64.b64decode(raw))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_name(target.name + ".seed-tmp")
+        tmp.write_bytes(payload)
+        for suffix in ("", "-wal", "-shm"):
+            path = Path(str(target) + suffix)
+            if path.exists():
+                path.unlink()
+        os.replace(tmp, target)
+        marker.write_text("seeded\n", encoding="utf-8")
+        log.info("database seeded at %s (%s bytes)", target, len(payload))
+    except Exception:  # noqa: BLE001 - never block startup on migration
+        log.exception("failed to seed database")
 
 
 async def brain_test():
@@ -90,6 +119,7 @@ def main() -> int:
         return 1
 
     config = load_config()
+    seed_database(config)
     print(describe(config))
     bot = BratanBot(config)
     try:
